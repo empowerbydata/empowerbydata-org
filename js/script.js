@@ -1,111 +1,50 @@
+/* Google Analytics 4 for empowerbydata.com
+   1. Replace GA_MEASUREMENT_ID below with your real ID (Admin > Data streams > Measurement ID).
+   2. Nothing loads until it is replaced, and nothing loads on localhost. */
 (() => {
   "use strict";
 
-  const menuToggle = document.querySelector(".menu-toggle");
-  const nav = document.querySelector("#primary-nav");
-  const navLinks = [...document.querySelectorAll(".nav-link")];
-  const year = document.querySelector("#current-year");
-  const form = document.querySelector("#contact-form");
-  const status = document.querySelector("#form-status");
-  const setupNote = document.querySelector("#form-setup-note");
+  const GA_MEASUREMENT_ID = "G-XXXXXXXXXX";
 
-  if (year) year.textContent = new Date().getFullYear();
+  const isConfigured = /^G-[A-Z0-9]{6,}$/.test(GA_MEASUREMENT_ID) && GA_MEASUREMENT_ID !== "G-XXXXXXXXXX";
+  const isLocal = ["localhost", "127.0.0.1", ""].includes(location.hostname);
+  if (!isConfigured || isLocal) return;
 
-  function closeMenu() {
-    if (!menuToggle || !nav) return;
-    nav.classList.remove("open");
-    menuToggle.setAttribute("aria-expanded", "false");
-    menuToggle.setAttribute("aria-label", "Open navigation");
-  }
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
+  window.gtag = gtag;
 
-  if (menuToggle && nav) {
-    menuToggle.addEventListener("click", () => {
-      const open = menuToggle.getAttribute("aria-expanded") !== "true";
-      menuToggle.setAttribute("aria-expanded", String(open));
-      menuToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
-      nav.classList.toggle("open", open);
-    });
-    navLinks.forEach(link => link.addEventListener("click", closeMenu));
-    document.addEventListener("keydown", event => {
-      if (event.key === "Escape") closeMenu();
-    });
-    document.addEventListener("click", event => {
-      if (!nav.contains(event.target) && !menuToggle.contains(event.target)) closeMenu();
-    });
-  }
-
-  // Highlight the current section in the navigation as visitors scroll.
-  const sections = [...document.querySelectorAll("main section[id]")];
-  if ("IntersectionObserver" in window && sections.length) {
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        navLinks.forEach(link => {
-          const active = link.getAttribute("href") === `#${entry.target.id}`;
-          link.classList.toggle("active", active);
-          if (active) link.setAttribute("aria-current", "location");
-          else link.removeAttribute("aria-current");
-        });
-      });
-    }, { rootMargin: "-25% 0px -60% 0px", threshold: 0 });
-    sections.forEach(section => observer.observe(section));
-  }
-
-  // Formspree handles delivery. Set your real endpoint in index.html before launch.
-  if (form) {
-    const endpoint = form.getAttribute("action") || "";
-    const isConfigured = /^https:\/\/formspree\.io\/f\/[A-Za-z0-9]+$/.test(endpoint);
-    if (setupNote && isConfigured) setupNote.hidden = true;
-
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      status.className = "form-status";
-      status.textContent = "";
-
-      if (!form.reportValidity()) return;
-
-      if (!isConfigured) {
-        status.textContent = "The contact form is ready for setup, but it cannot send yet. Please configure your Formspree form ID using the README instructions.";
-        status.className = "form-status visible error";
-        if (setupNote) setupNote.hidden = false;
-        return;
-      }
-
-      const submitButton = form.querySelector('button[type="submit"]');
-      const originalText = submitButton.innerHTML;
-      submitButton.disabled = true;
-      submitButton.textContent = "Sending…";
-
-      try {
-        const response = await fetch(endpoint, {
-          method: "POST",
-          body: new FormData(form),
-          headers: { Accept: "application/json" }
-        });
-        if (!response.ok) throw new Error("Submission failed");
-        form.reset();
-        status.textContent = "Thanks for reaching out. Your enquiry has been sent successfully.";
-        status.className = "form-status visible success";
-      } catch (error) {
-        status.textContent = "We couldn't send your message just now. Please try again later or contact us by email.";
-        status.className = "form-status visible error";
-      } finally {
-        submitButton.disabled = false;
-        submitButton.innerHTML = originalText;
-      }
-    });
-  }
-})();
-
-
-// Services carousel: show four cards on desktop and allow the remaining cards to scroll into view.
-document.querySelectorAll('[data-scroll-services]').forEach((button) => {
-  button.addEventListener('click', () => {
-    const track = document.getElementById('services-track');
-    if (!track) return;
-    const card = track.querySelector('.service-card');
-    const gap = 15;
-    const distance = card ? card.getBoundingClientRect().width + gap : track.clientWidth;
-    track.scrollBy({ left: Number(button.dataset.scrollServices) * distance * 2, behavior: 'smooth' });
+  // Consent Mode: analytics cookies are denied by default for the EEA, UK and Switzerland,
+  // where prior consent is required. Elsewhere analytics runs normally.
+  gtag("consent", "default", {
+    analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
+    region: ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH"]
   });
-});
+  gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+
+  const tag = document.createElement("script");
+  tag.async = true;
+  tag.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_MEASUREMENT_ID;
+  document.head.appendChild(tag);
+
+  gtag("js", new Date());
+  gtag("config", GA_MEASUREMENT_ID, { allow_google_signals: false });
+
+  // Fire an event when a page loads, e.g. <body data-ga-event="generate_lead"> on thank-you.html
+  document.addEventListener("DOMContentLoaded", () => {
+    const pageEvent = document.body.dataset.gaEvent;
+    if (pageEvent) gtag("event", pageEvent, { page_location: location.href });
+  });
+
+  // Track clicks on any element with data-ga-event, e.g.
+  // <a data-ga-event="book_discovery_call" data-ga-label="contact">
+  document.addEventListener("click", (event) => {
+    const el = event.target.closest("[data-ga-event]");
+    if (!el) return;
+    gtag("event", el.dataset.gaEvent, {
+      link_text: (el.textContent || "").trim().slice(0, 80),
+      link_url: el.href || undefined,
+      event_label: el.dataset.gaLabel || undefined
+    });
+  });
+})();
